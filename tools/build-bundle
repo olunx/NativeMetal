@@ -71,8 +71,17 @@ compiler_flags "$OUT/mesa" "$OUT/mesa-build" "$TAG"
 
 # ---- 4. Rust FFI staticlib for arm64e. ----
 echo "--- Rust FFI staticlib ---"
+# NM_FFI_FEATURES: the cargo features of the FFI library. Default a830-direct (the A830's own kernel driver).
+# Empty for a kernel that serves the NativeAdrenoABI tunnel (open type 0x4147), as the Adreno740 service does:
+# with a830-direct the transport never probes the tunnel. NM_CARGO_TOOLCHAIN: the toolchain argument (+nightly);
+# a stable toolchain with RUSTC_BOOTSTRAP=1 in the environment also builds std.
+FFI_FEATURES=${NM_FFI_FEATURES-a830-direct}
+CARGO_TOOLCHAIN=${NM_CARGO_TOOLCHAIN-+nightly}
+FEATURE_ARGS=()
+if [[ -n "$FFI_FEATURES" ]]; then FEATURE_ARGS=(--features "$FFI_FEATURES"); fi
+echo "FFI features: ${FFI_FEATURES:-none}; toolchain: ${CARGO_TOOLCHAIN:-default}"
 (cd "$VENDOR" && \
-    MACOSX_DEPLOYMENT_TARGET=27.0 cargo +nightly build --locked --release --target "$RUST_TARGET" -p native-metal-v2-ffi --features a830-direct -Z build-std)
+    MACOSX_DEPLOYMENT_TARGET=27.0 cargo $CARGO_TOOLCHAIN build --locked --release --target "$RUST_TARGET" -p native-metal-v2-ffi ${FEATURE_ARGS[@]+"${FEATURE_ARGS[@]}"} -Z build-std)
 RUST_LIB="$VENDOR/target/$RUST_TARGET/release/libnative_metal_v2_ffi.a"
 [ -s "$RUST_LIB" ] || { echo "FAIL missing $RUST_LIB"; exit 1; }
 
@@ -153,6 +162,7 @@ codesign --verify --strict "$OUT/NMAdrenoMetal.bundle"
   echo "mesa_tree=$MESA_TREE"
   echo "air_tag=$TAG"
   echo "unixnu=$UNIXNU_COMMIT"
+  echo "ffi_features=${FFI_FEATURES:-none}"
   echo "script=$(shasum -a 256 "$0" | cut -c1-16)"
 } > "$OUT/build-tag.txt"
 shasum -a 256 "$BIN" > "$OUT/sha256.txt"
