@@ -228,7 +228,13 @@ NmAirStatus nm_air_compiler_create(uint32_t chip_id, NmAirCompiler **out_compile
     const bool is_a7xx = (chip_id == NM_AIR_CHIP_ADRENO_740 || chip_id == NM_AIR_CHIP_ADRENO_750);
     const bool is_a830 = (chip_id == NM_AIR_CHIP_ADRENO_830 || chip_id == NM_AIR_CHIP_ADRENO_830_KGSL);
     const bool is_a840 = (chip_id == NM_AIR_CHIP_ADRENO_840);
-    const bool is_a8xx = is_a830 || is_a840;
+    // Adreno X2-45: an a8xx_gen2 part like the A840. Mesa's table at the pinned tree has no entry for it; what
+    // differs from the A840 (two slices, four CCUs, the tile geometry) is render-pass state the shader compiler
+    // never reads, and the compiler's own values (ir3 properties, wave granularity, fibers, CS shared memory)
+    // are those of the generation. So its shaders are compiled with the A840's entry. The A840 port's own
+    // options (preamble immediates) are not taken over; the cache key keeps the X2-45's id.
+    const bool is_x2_45 = (chip_id == NM_AIR_CHIP_ADRENO_X2_45);
+    const bool is_a8xx = is_a830 || is_a840 || is_x2_45;
     if (!is_a7xx && !is_a8xx) return NM_AIR_ERR_UNSUPPORTED_CHIP;
 
     auto *ctx = static_cast<NmAirCompiler *>(std::calloc(1, sizeof(NmAirCompiler)));
@@ -236,7 +242,7 @@ NmAirStatus nm_air_compiler_create(uint32_t chip_id, NmAirCompiler **out_compile
     ctx->chip_id = chip_id;
 
 #ifdef NM_AIR_HAS_MESA
-    ctx->dev_id.chip_id = chip_id;
+    ctx->dev_id.chip_id = is_x2_45 ? NM_AIR_CHIP_ADRENO_840 : chip_id;
     const struct fd_dev_info *info = fd_dev_info_raw(&ctx->dev_id);
     const unsigned gen = fd_dev_gen(&ctx->dev_id);
     const unsigned expected_gen = is_a8xx ? 8u : 7u;

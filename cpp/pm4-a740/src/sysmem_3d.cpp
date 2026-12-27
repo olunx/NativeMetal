@@ -3559,15 +3559,24 @@ NmEmitStatus emit_sysmem_lrz_begin(IbWriter &writer, uint64_t lrz_scratch_va,
     // pitch (GRAS_LRZ_BUFFER_SLICE_PITCH below). Fast clear keeps 2 bits per 256-byte LRZ block, each slice
     // padded to 256 bits and the layer to 64 bytes, in a flag RAM of 2048 bytes. fd_lrzfc_layout<A8XX>
     // (src/freedreno/common/freedreno_lrz.h) is 0x7F40 bytes, with the metadata blocks kaanapali (SM8850) added.
-    // The numbers below are the three-slice layout. For a chip with another slice count (the two-slice
-    // X2-45) the layout is not derived yet: no LRZ for it, which is correct and only slower.
-    if (nm::a8xx_num_slices(writer.chip_id()) != 3u) {
-        return NM_EMIT_OK;
+    // Two slices (Adreno X2-45): Mesa's block table gives 64 pixels of block width a slice at 1x (64, 128, 192
+    // for one, two, three slices; 128 high), and the rest of the layout takes the slice count as a number. The
+    // two-slice layout follows from that rule and has not run on hardware: it is off (no LRZ, which is correct
+    // and only slower) unless NM_X2_45_LRZ=1 is in the process's environment.
+    const uint32_t kLrzSlices = nm::a8xx_num_slices(writer.chip_id());
+    if (kLrzSlices != 3u) {
+        static const bool sTwoSliceLrz = []() {
+            const char *e = getenv("NM_X2_45_LRZ");
+            return e != nullptr && e[0] == '1';
+        }();
+        if (kLrzSlices != 2u || !sTwoSliceLrz) {
+            return NM_EMIT_OK;
+        }
     }
-    constexpr uint32_t kLrzSlices = 3u;
     constexpr uint32_t kLrzFcBytesMax = 2048u;
     constexpr uint64_t kLrzFcLayoutBytes = 0x7F40ULL;
-    const uint32_t blocks_w = (w + 191u) / 192u;
+    const uint32_t lrz_block_w = 64u * kLrzSlices;
+    const uint32_t blocks_w = (w + lrz_block_w - 1u) / lrz_block_w;
     const uint32_t blocks_h = (h + 127u) / 128u;
     const uint32_t lrz_pitch = (blocks_w * 8u + 31u) & ~31u;
     const uint32_t lrz_height = kLrzSlices * blocks_h * 16u;
