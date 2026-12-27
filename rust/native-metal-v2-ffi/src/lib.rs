@@ -707,6 +707,7 @@ fn a830_color_batch_flags_are_policy_and_chip_scoped() {
 #[test]
 fn x2_45_batch_flags_have_no_ubwc() {
     use native_metal_schema::{batch_flags::ALLOW_UBWC, ADRENO_X2_45_CHIP_ID};
+    assert!(native_metal_schema::is_supported_adreno_chip(ADRENO_X2_45_CHIP_ID));
     assert!(native_metal_schema::is_gen8_adreno_chip(ADRENO_X2_45_CHIP_ID));
     assert!(native_metal_schema::is_a8xx_gen2_adreno_chip(ADRENO_X2_45_CHIP_ID));
     assert_eq!(xnu_batch_flags_for_chip(ADRENO_X2_45_CHIP_ID) & ALLOW_UBWC, 0);
@@ -9952,6 +9953,8 @@ mod tests {
         assert_eq!(pm4_route_for_chip(0x4405_0A31), Pm4Route::A8xx);
         assert_eq!(pm4_route_for_chip(0x4405_0000), Pm4Route::A8xx);
         assert_eq!(pm4_route_for_chip(0x4405_0001), Pm4Route::A8xx);
+        // The two-slice X2-45 is a chip of its own with its own geometry (not the 2-slice A840 below).
+        assert_eq!(pm4_route_for_chip(0x4406_0020), Pm4Route::A8xx);
         assert!(backend_xnu_adreno::chip::ADRENO840_PROFILE.pm4_backend_ready);
         assert!(backend_xnu_adreno::chip::ADRENO830_PROFILE.pm4_backend_ready);
         // Never the 2-slice A840 (0x...a21) or the Linux-reported id (0x44050a01).
@@ -9968,6 +9971,7 @@ mod tests {
         for (mock, chip, route) in [
             (Some("a840"), 0x4405_0A31u32, Pm4Route::A8xx),
             (Some("0x44050a31"), 0x4405_0A31u32, Pm4Route::A8xx),
+            (Some("x2-45"), 0x4406_0020u32, Pm4Route::A8xx),
             (None, ADRENO740_CHIP_ID, Pm4Route::A7xx),
             (Some("a740"), ADRENO740_CHIP_ID, Pm4Route::A7xx),
         ] {

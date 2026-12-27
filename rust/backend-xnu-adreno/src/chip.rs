@@ -384,6 +384,29 @@ pub const fn a840_device_info_stub() -> NativeAdrenoAbiDeviceInfo {
     }
 }
 
+/// The `NativeAdrenoAbiDeviceInfo` the Surface Pro 12-inch port's kernel code answers on the Adreno X2-45
+/// (olunx/UniXNU-surface-pro-12in-2nd, package/yoga-usb/YogaAdrenoRuntime.cpp gSurfaceDeviceInfo: chip id
+/// with the slice count in bits 7:4, two thirds of the family's tile memory, highest bank bit 16, swizzle 6,
+/// macrotile 1, UBWC 5, flags ClientIova). The kernel reports its own address window; the one here is the
+/// simulated device's.
+#[must_use]
+pub const fn x2_45_device_info_stub() -> NativeAdrenoAbiDeviceInfo {
+    NativeAdrenoAbiDeviceInfo {
+        chip_id: ADRENO_X2_45_CHIP_ID,
+        gmem_bytes: ADRENO_X2_45_GMEM_BYTES,
+        gmem_base: ADRENO_X2_45_GMEM_BASE,
+        uche_trap_base: ADRENO_X2_45_UCHE_TRAP_BASE,
+        va_start: ADRENO840_VA_START_DEFAULT,
+        va_size: ADRENO840_VA_SIZE_DEFAULT,
+        highest_bank_bit: ADRENO_X2_45_HIGHEST_BANK_BIT,
+        ubwc_swizzle: ADRENO_X2_45_UBWC_SWIZZLE,
+        macrotile_mode: ADRENO_X2_45_MACROTILE_MODE,
+        ubwc_version: ADRENO_X2_45_UBWC_VERSION,
+        flags: device_flags::CLIENT_IOVA,
+        reserved: 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

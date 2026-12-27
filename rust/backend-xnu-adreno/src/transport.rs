@@ -742,11 +742,23 @@ impl MockXnuTransport {
         }
     }
 
-    /// Host-mock device selection by name (`a840` = [`Self::iceland_a840`]); anything else = default.
+    /// The Surface Pro 12-inch port's kernel on the Adreno X2-45 (same answers as the A840 mock but the chip).
+    #[must_use]
+    pub fn surface_x2_45() -> Self {
+        Self {
+            params_flags: params_flags::HOST_IMPORT | params_flags::OWNED_COHERENT,
+            device_info_override: Some(crate::chip::x2_45_device_info_stub()),
+            ..Self::default()
+        }
+    }
+
+    /// Host-mock device selection by name (`a840` = [`Self::iceland_a840`], `x2-45` =
+    /// [`Self::surface_x2_45`]); anything else = default.
     #[must_use]
     pub fn for_mock_device(name: Option<&str>) -> Self {
         match name {
             Some("a840") | Some("0x44050a31") => Self::iceland_a840(),
+            Some("x2-45") | Some("0x44060020") => Self::surface_x2_45(),
             _ => Self::default(),
         }
     }
