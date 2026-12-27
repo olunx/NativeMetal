@@ -1575,8 +1575,10 @@ pub fn validate_gop_scanout_target(desc: &NmResourceDescriptor) -> Result<(), &'
     }
     let is_sheng = desc.width == GOP_SCANOUT_WIDTH && desc.height == GOP_SCANOUT_HEIGHT;
     let is_caihong = desc.width == 3000 && desc.height == 2120;
-    if !is_sheng && !is_caihong {
-        return Err("scanout dimensions must match 3048x2032 or 3000x2120");
+    // Surface Pro 12-inch (Adreno X2-45): 2196 x 1464.
+    let is_surface12 = desc.width == 2196 && desc.height == 1464;
+    if !is_sheng && !is_caihong && !is_surface12 {
+        return Err("scanout dimensions must match 3048x2032, 3000x2120 or 2196x1464");
     }
     if desc.layout != ImageLayout::Linear as u16 && desc.layout != ImageLayout::ScanoutLinear as u16 {
         return Err("GopFramebuffer scanout requires linear layout");
@@ -1588,7 +1590,13 @@ pub fn validate_gop_scanout_target(desc: &NmResourceDescriptor) -> Result<(), &'
         return Err("unsupported GopFramebuffer scanout pixel format");
     }
     if desc.pixel_format == PixelFormat::Bgra8Unorm as u16 {
-        let min_stride = if is_caihong { 3000u32 * 4u32 } else { GOP_SCANOUT_STRIDE_BYTES };
+        let min_stride = if is_caihong {
+            3000u32 * 4u32
+        } else if is_surface12 {
+            2196u32 * 4u32
+        } else {
+            GOP_SCANOUT_STRIDE_BYTES
+        };
         let min_bytes = u64::from(min_stride) * u64::from(desc.height);
         if desc.stride_bytes < min_stride || desc.gpu_addr.size_bytes < min_bytes {
             return Err("scanout stride or backing size smaller than linear BGRX8888 frame");
@@ -1695,4 +1703,5 @@ mod x2_45_geometry {
         assert!(gmem_usable_bytes_for_chip(ADRENO_X2_45_CHIP_ID) < gmem_usable_bytes_for_chip(ADRENO840_CHIP_ID));
         assert_eq!(tile_max_for_chip(ADRENO_X2_45_CHIP_ID), (16384, 16384));
     }
+
 }

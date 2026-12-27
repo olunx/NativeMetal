@@ -448,6 +448,17 @@ mod tests {
         tight_gop.stride_bytes = GOP_SCANOUT_STRIDE_BYTES;
         tight_gop.gpu_addr.size_bytes = u64::from(GOP_SCANOUT_TOTAL_BYTES);
         assert!(validate_gop_scanout_target(&tight_gop).is_ok());
+        // Surface Pro 12-inch (Adreno X2-45): its 2196 x 1464 screen with a tight stride; one byte less is not a frame.
+        let mut surface = tight_gop;
+        surface.width = 2196;
+        surface.height = 1464;
+        surface.stride_bytes = 2196 * 4;
+        surface.gpu_addr.size_bytes = 2196 * 4 * 1464;
+        assert!(validate_gop_scanout_target(&surface).is_ok());
+        surface.gpu_addr.size_bytes -= 1;
+        assert!(validate_gop_scanout_target(&surface).is_err());
+        surface.width = 2200;
+        assert!(validate_gop_scanout_target(&surface).is_err());
         assert!(matches!(
             decide_render_mode(&[&tight_gop], 1, true),
             RenderModeDecision::Sysmem { .. }
