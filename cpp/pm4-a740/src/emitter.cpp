@@ -2802,7 +2802,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                                          rp.colors[0].layout == NM_LAYOUT_LINEAR &&
                                          rp.colors[0].va != 0ULL &&
                                          static_cast<uint64_t>(rp.render_width) * rp.render_height >= 2000000ULL)) &&
-                                       limits.chip_id != NM_ADRENO840_CHIP_ID) {
+                                       !nm::a8xx_gen2_chip(limits.chip_id)) {
                                 // A830 gen1 framebuffer-fetch pass (see a830_fb_sysmem_enabled above): replaying
                                 // every draw and WFI across every GMEM tile is where the black blocks track, and
                                 // for multi-tile >=2MP linear scanout passes (e.g. WindowServer 3392x2400 Liquid
@@ -2832,7 +2832,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                           rp.colors[0].layout == NM_LAYOUT_LINEAR &&
                           rp.colors[0].va != 0ULL &&
                           static_cast<uint64_t>(rp.render_width) * rp.render_height >= 2000000ULL)) &&
-                        limits.chip_id != NM_ADRENO840_CHIP_ID &&
+                        !nm::a8xx_gen2_chip(limits.chip_id) &&
                         (raster_order_feedback || (rp.sample_count ? rp.sample_count : 1u) != 1u) &&
                         can_fallback_to_sysmem(rp)) {
                         bool a830_fbf = scan_pass_fb_fetch_mask(ci, gmem_end_ci) != 0u;
@@ -7674,19 +7674,19 @@ NmEmitStatus emit_batch_cabi_impl(const uint8_t *batch_bytes, size_t batch_len,
         }
         // NM0: each instantiation emits only for its own generation (never A7XX PM4 for a gen8
         // chip or the reverse).
-        const bool chip_gen8 = limits.chip_id == NM_ADRENO830_CHIP_ID ||
-                               limits.chip_id == NM_ADRENO830_CHIP_ID_KGSL ||
-                               limits.chip_id == NM_ADRENO840_CHIP_ID;
+        const bool chip_gen8 = nm::a8xx_chip(limits.chip_id);
         const bool chip_gen7 = limits.chip_id == NM_ADRENO740_CHIP_ID ||
                                limits.chip_id == NM_ADRENO750_CHIP_ID;
-        // Exact ids only: never the 2-slice A840 (0x...a21) or the Linux-reported 0x44050a01.
+        // Exact ids only: never the 2-slice A840 (0x...a21) or the Linux-reported 0x44050a01. The two-slice
+        // X2-45 (0x44060020) is one of them: its tile geometry and slice count come from pm4_chip.hpp.
         if (nm::kPm4Gen8 ? !chip_gen8 : !chip_gen7) {
             return NM_EMIT_ERR_UNSUPPORTED_FEATURE;
         }
         if constexpr (nm::kPm4Gen8) {
             nm::pm4::g_rd_chip_id.store(limits.chip_id, std::memory_order_relaxed);
             // Both A830 (a8xx_gen1) and A840 (a8xx_gen2) are 3-slice gen8 chips sharing the
-            // A8XX LRZ layout in emit_sysmem_lrz_begin (NATIVE_METAL_DISABLE_LRZ=1 disables).
+            // A8XX LRZ layout in emit_sysmem_lrz_begin (NATIVE_METAL_DISABLE_LRZ=1 disables). The
+            // 2-slice X2-45 gets no LRZ there until its layout is derived.
         }
 
         nm::pm4::SegmentedBatch &batch = g_tls_emit_batch;

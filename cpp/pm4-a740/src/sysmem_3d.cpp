@@ -1362,7 +1362,7 @@ NmEmitStatus emit_sysmem_render_pass_begin_mrt(IbWriter &writer, const NmRenderP
     );
     const auto gras_sc = GRAS_SC_CNTL(
         NM_PM4_CHIP,
-        .single_prim_mode = raster_order_feedback ? sysmem_feedback_single_prim_mode(writer.is_a840()) : NO_FLUSH,
+        .single_prim_mode = raster_order_feedback ? sysmem_feedback_single_prim_mode(writer.is_a8xx_gen2()) : NO_FLUSH,
         .raster_mode = TYPE_TILED,
         .raster_direction = LR_TB,
         .sequenced_thread_distribution = DIST_SCREEN_COORD,
@@ -3559,6 +3559,11 @@ NmEmitStatus emit_sysmem_lrz_begin(IbWriter &writer, uint64_t lrz_scratch_va,
     // pitch (GRAS_LRZ_BUFFER_SLICE_PITCH below). Fast clear keeps 2 bits per 256-byte LRZ block, each slice
     // padded to 256 bits and the layer to 64 bytes, in a flag RAM of 2048 bytes. fd_lrzfc_layout<A8XX>
     // (src/freedreno/common/freedreno_lrz.h) is 0x7F40 bytes, with the metadata blocks kaanapali (SM8850) added.
+    // The numbers below are the three-slice layout. For a chip with another slice count (the two-slice
+    // X2-45) the layout is not derived yet: no LRZ for it, which is correct and only slower.
+    if (nm::a8xx_num_slices(writer.chip_id()) != 3u) {
+        return NM_EMIT_OK;
+    }
     constexpr uint32_t kLrzSlices = 3u;
     constexpr uint32_t kLrzFcBytesMax = 2048u;
     constexpr uint64_t kLrzFcLayoutBytes = 0x7F40ULL;
@@ -4116,9 +4121,9 @@ NmEmitStatus emit_fs_prefetch_state(IbWriter &writer, const NmFsPrefetchPayload 
         return NM_EMIT_ERR_INVALID_ARGUMENT;
     }
     if constexpr (nm::kPm4Gen8) {
-        // A840 (a8xx_gen2) has no FS texture prefetch (Mesa has_fs_tex_prefetch = False): ir3 never
+        // a8xx_gen2 (A840, X2-45) has no FS texture prefetch (Mesa has_fs_tex_prefetch = False): ir3 never
         // plans one for it, so a non-empty prefetch here is a front-end bug, not something to drop.
-        if (writer.is_a840() && pl.count != 0u) {
+        if (writer.is_a8xx_gen2() && pl.count != 0u) {
             return NM_EMIT_ERR_UNSUPPORTED_FEATURE;
         }
     }

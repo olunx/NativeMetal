@@ -76,8 +76,26 @@ inline constexpr uint32_t a8xx_gmem_bytes(uint32_t chip_id) {
     return chip_id == NM_ADRENO_X2_45_CHIP_ID ? NM_ADRENO_X2_45_GMEM_BYTES
          : chip_id == NM_ADRENO840_CHIP_ID ? NM_ADRENO840_GMEM_BYTES : NM_ADRENO830_GMEM_BYTES;
 }
+// GMEM tile alignment and maximum (Mesa tile_align_w is 32 a slice: 96 with three, 64 with two).
+inline constexpr uint32_t a8xx_tile_align_w(uint32_t chip_id) {
+    return chip_id == NM_ADRENO_X2_45_CHIP_ID ? NM_ADRENO_X2_45_TILE_ALIGN_W : NM_ADRENO840_TILE_ALIGN_W;
+}
+inline constexpr uint32_t a8xx_tile_align_h(uint32_t chip_id) {
+    return chip_id == NM_ADRENO_X2_45_CHIP_ID ? NM_ADRENO_X2_45_TILE_ALIGN_H : NM_ADRENO840_TILE_ALIGN_H;
+}
+inline constexpr uint32_t a8xx_tile_max_w(uint32_t chip_id) {
+    return chip_id == NM_ADRENO_X2_45_CHIP_ID ? NM_ADRENO_X2_45_TILE_MAX_W : NM_ADRENO840_TILE_MAX_W;
+}
+inline constexpr uint32_t a8xx_tile_max_h(uint32_t chip_id) {
+    return chip_id == NM_ADRENO_X2_45_CHIP_ID ? NM_ADRENO_X2_45_TILE_MAX_H : NM_ADRENO840_TILE_MAX_H;
+}
 static_assert(NM_ADRENO830_NUM_SLICES == NM_ADRENO840_NUM_SLICES && NM_ADRENO830_NUM_CCU == NM_ADRENO840_NUM_CCU,
               "A830 and A840: three slices, six CCUs");
+static_assert(NM_ADRENO830_TILE_ALIGN_W == NM_ADRENO840_TILE_ALIGN_W && NM_ADRENO830_TILE_MAX_W == NM_ADRENO840_TILE_MAX_W,
+              "A830 and A840: one tile geometry");
+static_assert(a8xx_tile_align_w(NM_ADRENO_X2_45_CHIP_ID) == 32u * a8xx_num_slices(NM_ADRENO_X2_45_CHIP_ID) &&
+              a8xx_tile_align_w(NM_ADRENO840_CHIP_ID) == 32u * a8xx_num_slices(NM_ADRENO840_CHIP_ID),
+              "tile alignment is 32 pixels a slice");
 
 inline constexpr A8xxCcuConfig a8xx_ccu_config(uint32_t chip_id, bool gmem_mode) {
     const bool a840 = a8xx_gen2_chip(chip_id);               // a8xx_gen2 (A840, X2-45); else A830 a8xx_gen1

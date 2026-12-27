@@ -24,6 +24,8 @@ pub const fn gmem_usable_bytes_for_chip(chip_id: u32) -> u32 {
         // NM0: A840 GMEM below the gen8 GMEM-mode carve-out (Mesa fd6_gmem_cache.h, chip 8),
         // the value the A8XX pm4 instantiation plans tiles with (pm4_chip.hpp a8xx_ccu_config).
         native_metal_schema::ADRENO840_GMEM_USABLE_BYTES
+    } else if chip_id == native_metal_schema::ADRENO_X2_45_CHIP_ID {
+        native_metal_schema::ADRENO_X2_45_GMEM_USABLE_BYTES
     } else {
         ADRENO740_GMEM_USABLE_BYTES
     }
@@ -33,7 +35,9 @@ pub const fn gmem_usable_bytes_for_chip(chip_id: u32) -> u32 {
 /// freedreno_devices.py), mirroring the C++ planner's chip-instantiated limits.
 #[inline]
 pub const fn tile_max_for_chip(chip_id: u32) -> (u32, u32) {
-    if native_metal_schema::is_gen8_adreno_chip(chip_id) {
+    if chip_id == native_metal_schema::ADRENO_X2_45_CHIP_ID {
+        (native_metal_schema::ADRENO_X2_45_TILE_MAX_W, native_metal_schema::ADRENO_X2_45_TILE_MAX_H)
+    } else if native_metal_schema::is_gen8_adreno_chip(chip_id) {
         (native_metal_schema::ADRENO840_TILE_MAX_W, native_metal_schema::ADRENO840_TILE_MAX_H)
     } else {
         (ADRENO740_TILE_MAX_W, ADRENO740_TILE_MAX_H)
@@ -45,6 +49,9 @@ pub const fn tile_max_for_chip(chip_id: u32) -> (u32, u32) {
 pub const fn tile_align_for_chip(chip_id: u32) -> (u32, u32) {
     if chip_id == native_metal_schema::ADRENO840_CHIP_ID {
         (native_metal_schema::ADRENO840_TILE_ALIGN_W, native_metal_schema::ADRENO840_TILE_ALIGN_H)
+    } else if chip_id == native_metal_schema::ADRENO_X2_45_CHIP_ID {
+        // Two slices: 64 x 32 (Mesa tile_align_w is 32 a slice).
+        (native_metal_schema::ADRENO_X2_45_TILE_ALIGN_W, native_metal_schema::ADRENO_X2_45_TILE_ALIGN_H)
     } else {
         (ADRENO740_TILE_ALIGN_W, ADRENO740_TILE_ALIGN_H)
     }
@@ -1671,5 +1678,21 @@ impl PipelineCacheKeyInput {
         out[0..8].copy_from_slice(&h0.to_le_bytes());
         out[8..16].copy_from_slice(&h1.to_le_bytes());
         Ok(PipelineCacheDigest(out))
+    }
+}
+
+#[cfg(test)]
+mod x2_45_geometry {
+    use super::*;
+    use native_metal_schema::{ADRENO840_CHIP_ID, ADRENO_X2_45_CHIP_ID};
+
+    /// Two slices: 64 x 32 tiles and 0xa80000 of tile memory less four cache units (Mesa a8xx_gen2).
+    #[test]
+    fn x2_45_has_its_own_tile_geometry() {
+        assert_eq!(tile_align_for_chip(ADRENO_X2_45_CHIP_ID), (64, 32));
+        assert_eq!(tile_align_for_chip(ADRENO840_CHIP_ID), (96, 32));
+        assert_eq!(gmem_usable_bytes_for_chip(ADRENO_X2_45_CHIP_ID), 0x0090_8000);
+        assert!(gmem_usable_bytes_for_chip(ADRENO_X2_45_CHIP_ID) < gmem_usable_bytes_for_chip(ADRENO840_CHIP_ID));
+        assert_eq!(tile_max_for_chip(ADRENO_X2_45_CHIP_ID), (16384, 16384));
     }
 }

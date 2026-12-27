@@ -14,10 +14,17 @@ pub const fn is_supported_adreno_chip(chip_id: u32) -> bool {
         || (cfg!(feature = "a830") && matches!(chip_id, ADRENO830_CHIP_ID | ADRENO830_CHIP_ID_KGSL))
 }
 
-/// Gen8 (A8XX) chips: A830 (Elden's delta) and A840 (ours). Selects the A8XX PM4 emitter.
+/// Gen8 (A8XX) chips: A830 (Elden's delta), A840 (ours) and X2-45. Selects the A8XX PM4 emitter.
 #[inline]
 pub const fn is_gen8_adreno_chip(chip_id: u32) -> bool {
-    chip_id == ADRENO830_CHIP_ID || chip_id == ADRENO830_CHIP_ID_KGSL || chip_id == ADRENO840_CHIP_ID
+    chip_id == ADRENO830_CHIP_ID || chip_id == ADRENO830_CHIP_ID_KGSL || is_a8xx_gen2_adreno_chip(chip_id)
+}
+/// The `a8xx_gen2` chips, A840 and X2-45: one register set and cache layout; the X2-45 has two of
+/// the three slices. What is hardware (no FS texture prefetch, the gen2 CCU fractions) asks this;
+/// what is the A840 port's own policy (owned UBWC, its sysmem-first modes) still asks for the A840.
+#[inline]
+pub const fn is_a8xx_gen2_adreno_chip(chip_id: u32) -> bool {
+    chip_id == ADRENO840_CHIP_ID || chip_id == ADRENO_X2_45_CHIP_ID
 }
 pub const ADRENO740_GMEM_BASE: u64 = 0x0000_0000_0100_0000;
 pub const ADRENO740_GMEM_BYTES: u32 = 3_145_728;

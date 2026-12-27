@@ -702,6 +702,17 @@ fn a830_color_batch_flags_are_policy_and_chip_scoped() {
     assert_eq!(a830_color_batch_flags(0x4403_0000, true), xnu_batch_flags_for_chip(0x4403_0000));
 }
 
+/// The X2-45 takes the A8XX emitter, owns no UBWC targets yet (as the A830 before its opt-in) and is not
+/// offered the A830's colour policy.
+#[test]
+fn x2_45_batch_flags_have_no_ubwc() {
+    use native_metal_schema::{batch_flags::ALLOW_UBWC, ADRENO_X2_45_CHIP_ID};
+    assert!(native_metal_schema::is_gen8_adreno_chip(ADRENO_X2_45_CHIP_ID));
+    assert!(native_metal_schema::is_a8xx_gen2_adreno_chip(ADRENO_X2_45_CHIP_ID));
+    assert_eq!(xnu_batch_flags_for_chip(ADRENO_X2_45_CHIP_ID) & ALLOW_UBWC, 0);
+    assert_eq!(a830_color_batch_flags(ADRENO_X2_45_CHIP_ID, true), xnu_batch_flags_for_chip(ADRENO_X2_45_CHIP_ID));
+}
+
 /// Dedicated leaf-locked command-batch pools decoupled from `DeviceInner` so `nm_v2_batch_create`
 /// never contends with `d.inner` (submit / alloc / destroy), and `plan.reset_for_reuse()` runs
 /// completely outside `d.inner`. Lock order: strictly `inner -> batch_pools` (never reversed).

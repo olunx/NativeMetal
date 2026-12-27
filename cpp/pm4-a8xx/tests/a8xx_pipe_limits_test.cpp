@@ -9,7 +9,8 @@
 // components, stride 27, half-precision MRT0, fragcoord xy), in passes shaped like the failing ones (3392x2400
 // sysmem LOAD and 3392x219 GMEM CLEAR, BGRA8 linear, stride 13568).
 //
-// Checks, for the A8XX instance (chip 0x44050a31) and the A7XX instance (0x43050a01), live config:
+// Checks, for the A8XX instance (chips 0x44050a31 and the X2-45, 0x44060020) and the A7XX instance (0x43050a01),
+// live config:
 //   1. branchstack 64: sysmem and GMEM batches emit, and the pipeline draw state (SDS) compiles;
 //   2. branchstack 66: refused with -1, and take_last_failure names the check, its value and limit
 //      ("sysmem_3d.cpp:N,fs_branchstack=66>64") and the BIND command index, also in the GMEM pass
@@ -342,7 +343,7 @@ void run_chip(uint32_t chip, bool gen8) {
         *site = buf;
         return got;
     };
-    const char *tag = gen8 ? "A8XX" : "A7XX";
+    const char *tag = chip == 0x44060020u ? "X2-45" : gen8 ? "A8XX" : "A7XX";
     const Case cases[] = {
         {"sysmem 3392x2400 load", NM_RENDER_MODE_SYSMEM, kH, NM_LOAD_ACTION_LOAD},
         {"sysmem 3392x2400 clear", NM_RENDER_MODE_SYSMEM, kH, NM_LOAD_ACTION_CLEAR},
@@ -393,6 +394,7 @@ void run_chip(uint32_t chip, bool gen8) {
 int main() {
     run_chip(0x44050a31u, true);  // Adreno 840 (A8XX instance, the live route)
     run_chip(0x43050a01u, false); // Adreno 740 (A7XX instance)
+    run_chip(0x44060020u, true);  // Adreno X2-45 (A8XX instance, two slices: its own tile geometry, no LRZ)
     if (g_fail) {
         std::fprintf(stderr, "FAIL: %d check(s)\n", g_fail);
         return 1;

@@ -3153,6 +3153,13 @@ static bool nm_v2_rb_drain_enabled(void) {
 static BOOL nm_v2_force_sysmem_decide(uint32_t chip_id, const char *prog) {
     const char *env = getenv("NATIVE_METAL_FORCE_SYSMEM");
     if (env != nullptr && env[0] == '1') return YES;
+    // Adreno X2-45: every process asks for sysmem until its tile memory geometry (two slices; inferred, see the
+    // schema) has been confirmed on the device; Turnip on the same machine renders in sysmem for that reason.
+    // NATIVE_METAL_X2_45_GMEM=1 gives the planner's own choice back, for that confirmation.
+    if (chip_id == NM_ADRENO_X2_45_CHIP_ID) {
+        const char *gmem = getenv("NATIVE_METAL_X2_45_GMEM");
+        return (gmem != nullptr && gmem[0] == '1') ? NO : YES;
+    }
     if (chip_id != NM_ADRENO840_CHIP_ID) return NO;
     if (prog == nullptr || strcmp(prog, "WindowServer") != 0) return NO;
     return nm_v2_nmx_switch_on("NATIVE_METAL_DISABLE_A840_FORCE_SYSMEM", "nm-force-sysmem=0") ? YES : NO;
@@ -3318,6 +3325,9 @@ static inline BOOL nm_v2_chip_has_a7xx_gen3_consts(uint32_t chip_id) {
 static inline NMV2ChipIdentity nm_v2_chip_identity(uint32_t chip_id) {
     if (chip_id == NM_ADRENO840_CHIP_ID) {
         return {@"Qualcomm Adreno 840 (NativeMetal V2)", @"Qualcomm Adreno 840", @"Adreno840"};
+    }
+    if (chip_id == NM_ADRENO_X2_45_CHIP_ID) {
+        return {@"Qualcomm Adreno X2-45 (NativeMetal V2)", @"Qualcomm Adreno X2-45", @"AdrenoX2-45"};
     }
     if (chip_id == NM_ADRENO750_CHIP_ID) {
         return {@"Qualcomm Adreno 750 (NativeMetal V2)", @"Qualcomm Adreno 750", @"Adreno750"};
@@ -7885,8 +7895,8 @@ nmv2_ios_root_unlocked:
                    (unsigned long long)g_nmv2SignalFifoDirect.load(std::memory_order_relaxed),
                    g_nmv2SignalFifoRt.load(std::memory_order_relaxed));
             // iceland I76S (0045): whether this process's render passes are asked for in sysmem (A840 only).
-            if (self->_devInfo.chip_id == NM_ADRENO840_CHIP_ID) {
-                os_log(nm_v2_os_log(), "nmv2-force-sysmem on=%u (A840 WindowServer default; off: nm-force-sysmem=0)",
+            if (nm_chip_is_a8xx_gen2(self->_devInfo.chip_id) != 0) {
+                os_log(nm_v2_os_log(), "nmv2-force-sysmem on=%u (A840 WindowServer default; off: nm-force-sysmem=0; X2-45: every process)",
                        nm_v2_force_sysmem() ? 1u : 0u);
                 // iceland I76S (0046): FastSync barriers on the A840 (ib_writer.cpp a840_fast_sync_enabled).
                 os_log(nm_v2_os_log(), "nmv2-fast-sync on=%d barriers=%llu (A840; off: nm-fast-sync=0)",
@@ -29371,7 +29381,7 @@ static id<MTLTexture> nm_v2_converted_ycbcr_texture(id<MTLDevice> device, MTLTex
         // nm_v2_rb_drain_enabled). Counted, and logged at the 1st, 8th, 64th, 512th, then every 1024th barrier as
         //   nmv2-rb-drain on=<0|1> barriers=<render-encoder barriers> rt=<of them fragment -> fragment RT barriers>
         bool drain = false;
-        if (nm_v2_desc_chip() == NM_ADRENO840_CHIP_ID) {
+        if (nm_chip_is_a8xx_gen2(nm_v2_desc_chip()) != 0) {     // A840, and the X2-45 of the same generation
             drain = nm_v2_rb_drain_enabled();
             const uint64_t nb = g_nmv2RbBarriers.fetch_add(1ULL, std::memory_order_relaxed) + 1ULL;
             const uint64_t nrt = fbFetchOnly ? (g_nmv2RbRtBarriers.fetch_add(1ULL, std::memory_order_relaxed) + 1ULL)
