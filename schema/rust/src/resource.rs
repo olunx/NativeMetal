@@ -86,6 +86,32 @@ pub const ADRENO840_MACROTILE_MODE: u32 = 1;
 pub const ADRENO840_REG_SIZE_VEC4: u32 = 128;
 pub const ADRENO840_PAGE_BYTES: u32 = 4096;
 
+// Surface Pro 12-inch 2nd Edition / Snapdragon X2 Plus (X2P-42-100) / Adreno X2-45 (`a8xx_gen2`). Linux
+// `a8xx_catalog.c` has the family as 0x44060000 with at most three slices and 15.75 MiB of GMEM; the chip
+// id the kernel reports carries the number of enabled slices in bits 7:4 (`a8xx_gpu_get_slice_info`), and
+// this part has two, so two thirds of the GMEM. No entry in Mesa 85fda3b: the template is `a8xx_gen2`
+// (as the X2-85) with the two-slice geometry of the other two-slice gen2 part (Adreno 829): 4 CCUs, tile
+// alignment 64 x 32. UBWC version, bank bit, swizzle and macrotile mode are what the port's kernel
+// programs and answers in GetDeviceInfo (UniXNU-surface-pro-12in-2nd, YogaAdrenoRuntime.cpp).
+pub const ADRENO_X2_45_CHIP_ID: u32 = 0x4406_0020;
+pub const ADRENO_X2_45_GMEM_BASE: u64 = 0x0000_0000_0400_0000;
+pub const ADRENO_X2_45_GMEM_BYTES: u32 = 0x00A8_0000; // 10.5 MiB: two of three slices of 15.75 MiB
+/// GMEM below the per-CCU carve-out in GMEM mode: 4 CCUs x 376 KiB (see `ADRENO840_GMEM_USABLE_BYTES`).
+pub const ADRENO_X2_45_GMEM_USABLE_BYTES: u32 = 0x0090_8000; // 9,469,952 B
+pub const ADRENO_X2_45_UCHE_TRAP_BASE: u64 = 0x0001_FFFF_FFFF_F000;
+pub const ADRENO_X2_45_NUM_CCU: u32 = 4;
+pub const ADRENO_X2_45_NUM_SLICES: u32 = 2;
+pub const ADRENO_X2_45_TILE_ALIGN_W: u32 = 64;
+pub const ADRENO_X2_45_TILE_ALIGN_H: u32 = 32;
+pub const ADRENO_X2_45_TILE_MAX_W: u32 = 16_384;
+pub const ADRENO_X2_45_TILE_MAX_H: u32 = 16_384;
+pub const ADRENO_X2_45_UBWC_VERSION: u32 = 5;
+pub const ADRENO_X2_45_HIGHEST_BANK_BIT: u32 = 16;
+pub const ADRENO_X2_45_UBWC_SWIZZLE: u32 = 6;
+pub const ADRENO_X2_45_MACROTILE_MODE: u32 = 1;
+pub const ADRENO_X2_45_REG_SIZE_VEC4: u32 = 128;
+pub const ADRENO_X2_45_PAGE_BYTES: u32 = 4096;
+
 #[repr(u32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BackendKind {

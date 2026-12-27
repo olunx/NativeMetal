@@ -56,10 +56,33 @@ struct A8xxCcuConfig {
     uint32_t usable_gmem_bytes;                         // GMEM below the carve-out
 };
 
+// The Gen8 chips this emitter knows, in one place: A830 (a8xx_gen1), A840 and X2-45 (a8xx_gen2). The two
+// gen2 chips share the register set and the cache layout; the X2-45 has two of the family's three slices,
+// and with them four CCUs, a tile alignment of 64 and two thirds of the GMEM (schema, NM_ADRENO_X2_45_*).
+inline constexpr bool a8xx_gen1_chip(uint32_t chip_id) {
+    return chip_id == NM_ADRENO830_CHIP_ID || chip_id == NM_ADRENO830_CHIP_ID_KGSL;
+}
+inline constexpr bool a8xx_gen2_chip(uint32_t chip_id) {
+    return chip_id == NM_ADRENO840_CHIP_ID || chip_id == NM_ADRENO_X2_45_CHIP_ID;
+}
+inline constexpr bool a8xx_chip(uint32_t chip_id) { return a8xx_gen1_chip(chip_id) || a8xx_gen2_chip(chip_id); }
+inline constexpr uint32_t a8xx_num_slices(uint32_t chip_id) {
+    return chip_id == NM_ADRENO_X2_45_CHIP_ID ? NM_ADRENO_X2_45_NUM_SLICES : NM_ADRENO840_NUM_SLICES;
+}
+inline constexpr uint32_t a8xx_num_ccu(uint32_t chip_id) {
+    return chip_id == NM_ADRENO_X2_45_CHIP_ID ? NM_ADRENO_X2_45_NUM_CCU : NM_ADRENO840_NUM_CCU;
+}
+inline constexpr uint32_t a8xx_gmem_bytes(uint32_t chip_id) {
+    return chip_id == NM_ADRENO_X2_45_CHIP_ID ? NM_ADRENO_X2_45_GMEM_BYTES
+         : chip_id == NM_ADRENO840_CHIP_ID ? NM_ADRENO840_GMEM_BYTES : NM_ADRENO830_GMEM_BYTES;
+}
+static_assert(NM_ADRENO830_NUM_SLICES == NM_ADRENO840_NUM_SLICES && NM_ADRENO830_NUM_CCU == NM_ADRENO840_NUM_CCU,
+              "A830 and A840: three slices, six CCUs");
+
 inline constexpr A8xxCcuConfig a8xx_ccu_config(uint32_t chip_id, bool gmem_mode) {
-    const bool a840 = chip_id == NM_ADRENO840_CHIP_ID;       // a8xx_gen2; else A830 a8xx_gen1
-    const uint32_t gmem_bytes = a840 ? NM_ADRENO840_GMEM_BYTES : NM_ADRENO830_GMEM_BYTES;
-    const uint32_t num_ccu = 6u;                             // A830 and A840 both
+    const bool a840 = a8xx_gen2_chip(chip_id);               // a8xx_gen2 (A840, X2-45); else A830 a8xx_gen1
+    const uint32_t gmem_bytes = a8xx_gmem_bytes(chip_id);
+    const uint32_t num_ccu = a8xx_num_ccu(chip_id);
     A8xxCcuConfig c{};
     uint32_t color_per_ccu = 0, depth_per_ccu = 0;
     if (gmem_mode) {
@@ -83,4 +106,7 @@ inline constexpr A8xxCcuConfig a8xx_ccu_config(uint32_t chip_id, bool gmem_mode)
 }
 static_assert(a8xx_ccu_config(NM_ADRENO840_CHIP_ID, true).usable_gmem_bytes == NM_ADRENO840_GMEM_USABLE_BYTES,
               "A840 GMEM-mode carve-out must match schema / chip.rs");
+static_assert(a8xx_ccu_config(NM_ADRENO_X2_45_CHIP_ID, true).usable_gmem_bytes == NM_ADRENO_X2_45_GMEM_USABLE_BYTES,
+              "X2-45 GMEM-mode carve-out must match schema / chip.rs");
+static_assert(NM_ADRENO_X2_45_GMEM_BASE == NM_ADRENO840_GMEM_BASE, "one GMEM base per A8XX instance");
 } // namespace nm

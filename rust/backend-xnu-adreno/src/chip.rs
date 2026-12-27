@@ -26,6 +26,12 @@ use native_metal_schema::{
     ADRENO840_REG_SIZE_VEC4, ADRENO840_TILE_ALIGN_H, ADRENO840_TILE_ALIGN_W, ADRENO840_TILE_MAX_H,
     ADRENO840_TILE_MAX_W, ADRENO840_UBWC_SWIZZLE, ADRENO840_UBWC_VERSION,
     ADRENO840_UCHE_TRAP_BASE, ADRENO840_VA_SIZE_DEFAULT, ADRENO840_VA_START_DEFAULT,
+    ADRENO_X2_45_CHIP_ID, ADRENO_X2_45_GMEM_BASE, ADRENO_X2_45_GMEM_BYTES,
+    ADRENO_X2_45_GMEM_USABLE_BYTES, ADRENO_X2_45_HIGHEST_BANK_BIT, ADRENO_X2_45_MACROTILE_MODE,
+    ADRENO_X2_45_NUM_CCU, ADRENO_X2_45_NUM_SLICES, ADRENO_X2_45_REG_SIZE_VEC4,
+    ADRENO_X2_45_TILE_ALIGN_H, ADRENO_X2_45_TILE_ALIGN_W, ADRENO_X2_45_TILE_MAX_H,
+    ADRENO_X2_45_TILE_MAX_W, ADRENO_X2_45_UBWC_SWIZZLE, ADRENO_X2_45_UBWC_VERSION,
+    ADRENO_X2_45_UCHE_TRAP_BASE,
 };
 
 use crate::abi::{device_flags, NativeAdrenoAbiDeviceInfo};
@@ -266,6 +272,57 @@ pub const ADRENO840_PROFILE: AdrenoChipProfile = AdrenoChipProfile {
     pm4_backend_ready: true,
 };
 
+/// Snapdragon X2 Plus / Adreno X2-45 (Surface Pro 12-inch 2nd Edition): `a8xx_gen2` as the A840, with
+/// two of the family's three slices: 4 CCUs, tile alignment 64 x 32, 10.5 MiB of GMEM. The sources of
+/// the values are named at `ADRENO_X2_45_CHIP_ID` in the schema. The tile geometry is inferred (no
+/// Mesa entry at the pinned revision) and not yet confirmed on the device, where Turnip so far renders
+/// in system memory only; the emitter's GMEM paths are to be treated as unproven for this chip.
+pub const ADRENO_X2_45_PROFILE: AdrenoChipProfile = AdrenoChipProfile {
+    name: "Adreno X2-45",
+    chip_id: ADRENO_X2_45_CHIP_ID,
+    generation: AdrenoGeneration::Gen8,
+    gmem_base: ADRENO_X2_45_GMEM_BASE,
+    gmem_bytes: ADRENO_X2_45_GMEM_BYTES,
+    gmem_usable_bytes: ADRENO_X2_45_GMEM_USABLE_BYTES,
+    uche_trap_base: ADRENO_X2_45_UCHE_TRAP_BASE,
+    num_ccu: ADRENO_X2_45_NUM_CCU,
+    num_slices: ADRENO_X2_45_NUM_SLICES,
+    tile_align_w: ADRENO_X2_45_TILE_ALIGN_W,
+    tile_align_h: ADRENO_X2_45_TILE_ALIGN_H,
+    tile_max_w: ADRENO_X2_45_TILE_MAX_W,
+    tile_max_h: ADRENO_X2_45_TILE_MAX_H,
+    ubwc_version: ADRENO_X2_45_UBWC_VERSION,
+    highest_bank_bit: ADRENO_X2_45_HIGHEST_BANK_BIT,
+    ubwc_swizzle: ADRENO_X2_45_UBWC_SWIZZLE,
+    macrotile_mode: ADRENO_X2_45_MACROTILE_MODE,
+    reg_size_vec4: ADRENO_X2_45_REG_SIZE_VEC4,
+    load_shader_consts_via_preamble: true,
+    supports_double_threadsize: false,
+    qctdd10982019_double_pvtmem_size: false,
+    has_salu_int_narrowing_quirk: true,
+    gen8: Some(Gen8Props {
+        sub_gen: 2,
+        sysmem: A8XX_GEN2_SYSMEM,
+        gmem: A8XX_GMEM_MODE,
+        has_fs_tex_prefetch: false,
+    }),
+    // Not run on the device yet. Set so that the first device runs can submit at all.
+    pm4_backend_ready: true,
+};
+
+/// Any chip of the Gen8 family the emitter knows: A830 (`a8xx_gen1`), A840 and X2-45 (`a8xx_gen2`).
+#[inline]
+pub const fn is_a8xx_chip_id(chip_id: u32) -> bool {
+    is_adreno830_chip_id(chip_id) || is_a8xx_gen2_chip_id(chip_id)
+}
+
+/// The `a8xx_gen2` chips: A840 and X2-45. They share the emitter's register set and cache layout
+/// and differ in the number of slices and CCUs, the tile alignment and the GMEM size.
+#[inline]
+pub const fn is_a8xx_gen2_chip_id(chip_id: u32) -> bool {
+    chip_id == ADRENO840_CHIP_ID || chip_id == ADRENO_X2_45_CHIP_ID
+}
+
 #[inline]
 pub const fn is_adreno830_chip_id(chip_id: u32) -> bool {
     chip_id == ADRENO830_CHIP_ID || chip_id == ADRENO830_CHIP_ID_KGSL
@@ -279,6 +336,8 @@ pub const fn lookup_chip_profile(chip_id: u32) -> Option<&'static AdrenoChipProf
         Some(&ADRENO830_PROFILE)
     } else if chip_id == ADRENO840_CHIP_ID {
         Some(&ADRENO840_PROFILE)
+    } else if chip_id == ADRENO_X2_45_CHIP_ID {
+        Some(&ADRENO_X2_45_PROFILE)
     } else {
         None
     }
@@ -405,5 +464,31 @@ mod tests {
         assert_eq!((info.va_start, info.va_size), (0x1_0000_0000, 0x1_0000_0000));
         assert!(info.gmem_base + u64::from(info.gmem_bytes) <= info.va_start);
         assert_eq!(info.flags, device_flags::CLIENT_IOVA);
+    }
+
+    #[test]
+    fn x2_45_profile_is_gen2_with_two_slices() {
+        let p = lookup_chip_profile(0x4406_0020).expect("X2-45 profile");
+        assert_eq!(p.name, "Adreno X2-45");
+        assert_eq!(p.generation, AdrenoGeneration::Gen8);
+        assert!(is_a8xx_chip_id(p.chip_id) && is_a8xx_gen2_chip_id(p.chip_id) && !is_adreno830_chip_id(p.chip_id));
+        assert_eq!((p.num_ccu, p.num_slices), (4, 2));
+        assert_eq!((p.tile_align_w, p.tile_align_h, p.tile_max_w, p.tile_max_h), (64, 32, 16384, 16384));
+        // Two thirds of the family's 15.75 MiB, below the first client address.
+        assert_eq!(p.gmem_bytes, 15 * 1024 * 1024 / 3 * 2 + 1024 * 1024 / 2);
+        assert_eq!(p.gmem_bytes % (p.num_slices * 4096), 0);
+        let g = p.gen8.expect("gen8 props");
+        assert_eq!(g.sub_gen, 2);
+        // The cache layout is the A840's, with four CCUs instead of six.
+        assert_eq!(g, ADRENO840_PROFILE.gen8.expect("gen8 props"));
+        let (o, usable) = g.gmem.offsets(p.gmem_bytes, p.num_ccu);
+        assert_eq!(usable, p.gmem_usable_bytes);
+        assert_eq!(usable, p.gmem_bytes - 4 * 385_024);
+        assert_eq!(o.color_ccu_offset - o.depth_ccu_offset, 4 * 256 * 1024);
+        let (s, _) = g.sysmem.offsets(p.gmem_bytes, p.num_ccu);
+        assert_eq!(s.color_ccu_offset - s.depth_ccu_offset, 4 * 192 * 1024);
+        // The other chips keep their profiles.
+        assert_eq!(lookup_chip_profile(0x4405_0A31).map(|q| q.num_slices), Some(3));
+        assert_eq!(lookup_chip_profile(0x4406_0030), None, "the three-slice sibling is not this profile");
     }
 }

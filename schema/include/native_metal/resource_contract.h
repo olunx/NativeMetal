@@ -76,6 +76,26 @@ extern "C" {
 #define NM_ADRENO840_REG_SIZE_VEC4        UINT32_C(128)
 #define NM_ADRENO840_PAGE_BYTES           UINT32_C(4096)
 
+/* Snapdragon X2 Plus / Adreno X2-45 (Gen8 a8xx_gen2, two of three slices): mirrors
+ * schema/rust/src/resource.rs ADRENO_X2_45_*, where the sources of the values are named. */
+#define NM_ADRENO_X2_45_CHIP_ID           UINT32_C(0x44060020)
+#define NM_ADRENO_X2_45_GMEM_BASE         UINT64_C(0x0000000004000000)
+#define NM_ADRENO_X2_45_GMEM_BYTES        UINT32_C(11010048)
+#define NM_ADRENO_X2_45_GMEM_USABLE_BYTES UINT32_C(0x00908000)
+#define NM_ADRENO_X2_45_UCHE_TRAP_BASE    UINT64_C(0x0001fffffffff000)
+#define NM_ADRENO_X2_45_NUM_CCU           UINT32_C(4)
+#define NM_ADRENO_X2_45_NUM_SLICES        UINT32_C(2)
+#define NM_ADRENO_X2_45_TILE_ALIGN_W      UINT32_C(64)
+#define NM_ADRENO_X2_45_TILE_ALIGN_H      UINT32_C(32)
+#define NM_ADRENO_X2_45_TILE_MAX_W        UINT32_C(16384)
+#define NM_ADRENO_X2_45_TILE_MAX_H        UINT32_C(16384)
+#define NM_ADRENO_X2_45_UBWC_VERSION      UINT32_C(5)
+#define NM_ADRENO_X2_45_HIGHEST_BANK_BIT  UINT32_C(16)
+#define NM_ADRENO_X2_45_UBWC_SWIZZLE      UINT32_C(6)
+#define NM_ADRENO_X2_45_MACROTILE_MODE    UINT32_C(1)
+#define NM_ADRENO_X2_45_REG_SIZE_VEC4     UINT32_C(128)
+#define NM_ADRENO_X2_45_PAGE_BYTES        UINT32_C(4096)
+
 enum NmBackendKind {
     NM_BACKEND_INVALID    = 0,
     NM_BACKEND_LINUX_MSM  = 1,
