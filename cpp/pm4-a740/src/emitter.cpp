@@ -1058,6 +1058,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
         uint32_t vs_sideband_cnt = 0u;  // gen8 PC_VS_INPUT_CNTL of the bound pipeline
         bool last_bl_valid[8]{};
         uint64_t last_bl_va[8]{};
+        uint32_t last_bl_seg = 0u;  // the IB segment last_bl_* holds for
         bool gfx_bindless_dirty = false;
         bool last_pr_valid = false;
         bool last_pr_en = false;
@@ -1834,6 +1835,14 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                 const uint32_t slot = static_cast<uint32_t>(c.inline_args[0]);
                 const uint64_t bl_va = c.inline_args[1];
                 if (pstate.binning_only && slot == 1u) return NM_EMIT_OK;
+                // A new segment starts with the bases the writer restored; nothing is skipped on the old one's account.
+                auto forget_bases_of_other_segment = [&] {
+                    if (pstate.last_bl_seg == dst_writer.segment_count()) return;
+                    for (bool &valid : pstate.last_bl_valid) valid = false;
+                    pstate.gfx_bindless_dirty = false;
+                    pstate.last_bl_seg = dst_writer.segment_count();
+                };
+                if (!record_only) forget_bases_of_other_segment();
                 if (slot < 8u && pstate.last_bl_valid[slot] && pstate.last_bl_va[slot] == bl_va) {
                     if (!record_only) {
                         rs = attach_refs_for(idx);
@@ -1844,6 +1853,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                 if (!record_only) {
                     rs = dst_writer.ensure_budget(8, n_new_bo, n_rel, NM_IB_SEG_CONTAINS_RENDER_PASS);
                     if (rs != NM_EMIT_OK) return rs;
+                    forget_bases_of_other_segment();
                     rs = attach_refs_for(idx);
                     if (rs != NM_EMIT_OK) return rs;
                 }
@@ -1853,6 +1863,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
                     pstate.last_bl_valid[slot] = true;
                     pstate.last_bl_va[slot] = bl_va;
                     pstate.gfx_bindless_dirty = true;
+                    if (!pstate.binning_only) writer.set_graphics_bindless(slot, bl_va, find_token_for_va(idx, bl_va));
                 }
                 return rs;
             }

@@ -48,6 +48,10 @@ NmEmitStatus nm_a8xx_pack_texture_descriptor_ex(const NmA740TextureDescParams *p
                                                 uint32_t out_dwords[16]);
 NmEmitStatus nm_a8xx_pack_texture_descriptor(const NmA740TextureDescParams *params, uint32_t out_dwords[16]);
 
+/* The null texture of an unbound slot (upstream 6790a6d for A7XX, re-encoded): a valid 0 x 0 buffer texture of
+ * FMT6_8_8_8_8_UNORM at address 0 that reads as (0, 0, 0, 0). */
+NmEmitStatus nm_a8xx_pack_null_texture_descriptor(uint32_t out_dwords[16]);
+
 /* A8XX sampler / UBO / SSBO descriptors (pm4-a830 packers). */
 NmEmitStatus nm_a8xx_pack_sampler_descriptor(const NmA740SamplerDescParams *params, uint32_t out_dwords[16]);
 /* iceland NMF3 (NM_A840_BORDER): one 128-byte TPL1 border-colour table entry (pm4-a830 packer). */
@@ -79,6 +83,10 @@ static inline NmEmitStatus nm_chip_pack_sampler_descriptor(uint32_t chip_id, con
                                                            uint32_t out_dwords[16]) {
     return nm_chip_is_gen8(chip_id) ? nm_a8xx_pack_sampler_descriptor(params, out_dwords)
                                     : nm_a740_pack_sampler_descriptor(params, out_dwords);
+}
+static inline NmEmitStatus nm_chip_pack_null_texture_descriptor(uint32_t chip_id, uint32_t out_dwords[16]) {
+    return nm_chip_is_gen8(chip_id) ? nm_a8xx_pack_null_texture_descriptor(out_dwords)
+                                    : nm_a740_pack_null_texture_descriptor(out_dwords);
 }
 static inline NmEmitStatus nm_chip_pack_ubo_descriptor(uint32_t chip_id, uint64_t gpu_va, uint64_t size_bytes,
                                                        uint32_t out_dwords[16]) {

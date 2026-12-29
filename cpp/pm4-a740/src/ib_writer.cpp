@@ -303,6 +303,28 @@ NmEmitStatus IbWriter::open_segment(bool is_continuation) {
                 if (st != NM_EMIT_OK) return st;
             }
         }
+        // The bases of the graphics descriptor sets likewise (upstream 6790a6d): a draw after the split reads its textures through them.
+        bool restored_gfx_bl = false;
+        for (uint32_t s = 0; s < 8u; ++s) {
+            if (gfx_bindless_va_[s] == 0ULL) continue;
+            if (gfx_bindless_tokens_[s].id != 0ULL) {
+                st = add_bo_ref(gfx_bindless_tokens_[s]);
+                if (st != NM_EMIT_OK) return st;
+            }
+            const auto bl_desc = __SP_GFX_BINDLESS_BASE_DESCRIPTOR<NM_PM4_CHIP>(
+                s, {
+                       .desc_size = BINDLESS_DESCRIPTOR_64B,
+                       .qword = gfx_bindless_va_[s],
+                   });
+            st = emit_reg64(bl_desc, 0);
+            if (st != NM_EMIT_OK) return st;
+            restored_gfx_bl = true;
+        }
+        if (restored_gfx_bl) {
+            batch_.segments.back().flags |= NM_IB_SEG_REQUIRES_STATE_RESTORE;
+            st = emit_reg32(SP_UPDATE_CNTL(NM_PM4_CHIP, .gfx_bindless = 0xFFu));
+            if (st != NM_EMIT_OK) return st;
+        }
     }
     return NM_EMIT_OK;
 }
@@ -645,6 +667,13 @@ void IbWriter::set_compute_bindless(uint32_t slot, uint64_t va, const NmResource
     if (slot < 8u) {
         compute_state_.bindless_va[slot] = va;
         compute_state_.bindless_tokens[slot] = token;
+    }
+}
+
+void IbWriter::set_graphics_bindless(uint32_t slot, uint64_t va, const NmResourceToken &token) {
+    if (slot < 8u) {
+        gfx_bindless_va_[slot] = va;
+        gfx_bindless_tokens_[slot] = token;
     }
 }
 

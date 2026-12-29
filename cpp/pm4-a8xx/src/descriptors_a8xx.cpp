@@ -192,6 +192,17 @@ NmEmitStatus nm_a8xx_pack_texture_descriptor(const NmA740TextureDescParams *para
     return nm_a8xx_pack_texture_descriptor_ex(params, nullptr, 0.0f, out_dwords);
 }
 
+NmEmitStatus nm_a8xx_pack_null_texture_descriptor(uint32_t out_dwords[16]) {
+    if (!out_dwords) return NM_EMIT_ERR_INVALID_ARGUMENT;
+    uint32_t a6[16];
+    NmEmitStatus st = nm_a740_pack_null_texture_descriptor(a6);
+    if (st != NM_EMIT_OK) return st;
+    // The re-encoding refuses a buffer texture at address 0, which only this descriptor may have.
+    st = nm_a8xx_texture_descriptor_from_a6xx(a6, 64ULL, out_dwords);
+    out_dwords[0] = 0u;
+    return st;
+}
+
 NmEmitStatus nm_a8xx_pack_sampler_descriptor(const NmA740SamplerDescParams *params, uint32_t out_dwords[16]) {
     if (!params) return NM_EMIT_ERR_INVALID_ARGUMENT;
     // Same fields, same enum values (NM_A740_* == NM_A830_*: static_asserts below).
