@@ -17331,8 +17331,8 @@ static BOOL nm_v2_compile_air_function_ex(NMV2DeviceState *st, NMV2Function *fn,
             const char *airTag = airRev ? strstr(airRev, "+iceland-") : nullptr;
             airTag = airTag ? airTag + 9 : "none";
             if (q == 1u) {
-                // iceland RENDER (0044): the run's proof of the preamble-immediates switch (A840 compiles only).
-                os_log(nm_v2_os_log(), "nmv2-imm-preamble on=%d (A840; off: nm-imm-preamble=0)",
+                // iceland RENDER (0044): the run's proof of the preamble-immediates switch (A840 and X2-45 compiles).
+                os_log(nm_v2_os_log(), "nmv2-imm-preamble on=%d (A840, X2-45; off: nm-imm-preamble=0)",
                        nm_air_a840_imm_preamble_enabled());
             }
             if ((q == 1u || (q & 31u) == 0u) && nm_v2_disk_cache_off_by_boot_word()) {

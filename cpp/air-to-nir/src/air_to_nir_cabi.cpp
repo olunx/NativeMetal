@@ -231,8 +231,9 @@ NmAirStatus nm_air_compiler_create(uint32_t chip_id, NmAirCompiler **out_compile
     // Adreno X2-45: an a8xx_gen2 part like the A840. Mesa's table at the pinned tree has no entry for it; what
     // differs from the A840 (two slices, four CCUs, the tile geometry) is render-pass state the shader compiler
     // never reads, and the compiler's own values (ir3 properties, wave granularity, fibers, CS shared memory)
-    // are those of the generation. So its shaders are compiled with the A840's entry. The A840 port's own
-    // options (preamble immediates) are not taken over; the cache key keeps the X2-45's id.
+    // are those of the generation. So its shaders are compiled with the A840's entry; the cache key keeps the
+    // X2-45's id. The A840 port's preamble immediates (0044, below) are taken over since 2026-12-29: without them
+    // whole draws came out missing or too small on the Surface Pro 12-inch, in draws that wait for the ones before.
     const bool is_x2_45 = (chip_id == NM_AIR_CHIP_ADRENO_X2_45);
     const bool is_a8xx = is_a830 || is_a840 || is_x2_45;
     if (!is_a7xx && !is_a8xx) return NM_AIR_ERR_UNSUPPORTED_CHIP;
@@ -288,7 +289,10 @@ NmAirStatus nm_air_compiler_create(uint32_t chip_id, NmAirCompiler **out_compile
     // CP_LOAD_STATE6 ST6_CONSTANTS upload. Turnip never uploads shader consts with ST6_CONSTANTS on gen8 (a7xx_gen3
     // props, inherited by a8xx: load_shader_consts_via_preamble), so the packet path above is one no reference
     // driver exercises on this GPU. Driver params and the other consts keep NativeMetal's own upload.
-    if (is_a840 && nm_air_a840_imm_preamble_enabled()) {
+    // The X2-45 likewise: gpu-check on the machine (build 8d4626a) had 16 full-screen triangles of which as few as 4
+    // covered the target, the same ones in every target, and once some of them a quarter of their size: a vertex position
+    // whose constant part (the 1.0 of w) was not there yet.
+    if ((is_a840 || is_x2_45) && nm_air_a840_imm_preamble_enabled()) {
         opts.imm_consts_via_preamble = true;
     }
     ctx->ir3 = ir3_compiler_create(nullptr, &ctx->dev_id, &ctx->dev_info, &opts);

@@ -6,6 +6,7 @@
 //   test_air_cache_tag write DIR            store one shader under this build's key; print "KEY <hex>"
 //   test_air_cache_tag check DIR KEYHEX     the other build: its key differs; the file written under KEYHEX is refused
 //                                           (NM_AIR_CACHE_ERR_MISMATCH), its own key misses (NM_AIR_CACHE_MISS)
+//   test_air_cache_tag imm                 the preamble-immediates switch changes the key of the A840 and the X2-45, of no other chip
 //   test_air_cache_tag same DIR KEYHEX      the same build again: its key is KEYHEX and the file is a HIT, bytes equal
 #include "air_to_nir/air_cache_cabi.h"
 #include "air_to_nir/air_to_nir_cabi.h"
@@ -19,7 +20,8 @@
 extern "C" const char *nm_air_compiler_revision(void) { return NM_AIR_COMPILER_REVISION; }
 // iceland RENDER (0044): the cache key reads the A840 preamble-immediates switch (air_to_nir_cabi.cpp's); the keys
 // this test compares are A740 keys, which never contain it.
-extern "C" int nm_air_a840_imm_preamble_enabled(void) { return 1; }
+static int gImm = 1;
+extern "C" int nm_air_a840_imm_preamble_enabled(void) { return gImm; }
 
 extern "C" void nm_air_shader_free(NmAirCompiledShader *shader) {   // = air_to_nir_cabi.cpp's
     if (!shader) return;
@@ -52,12 +54,12 @@ constexpr uint32_t kChip = 0x44050a31u;   // Adreno 840
 const uint8_t kBitcode[] = {'B', 'C', 0xc0, 0xde, 'n', 'm', '-', 't', 'a', 'g', '-', 't', 'e', 's', 't'};
 uint8_t gIr3[64];
 
-bool key_for(NmAirCacheKey &k) {
+bool key_for(NmAirCacheKey &k, uint32_t chip = kChip) {
     NmAirCompileRequest r{};
     r.bitcode_bytes = kBitcode;
     r.bitcode_size = sizeof(kBitcode);
     r.function_name = "tag_fs";
-    return nm_air_cache_compute_key(kChip, &r, &k) == NM_AIR_OK;
+    return nm_air_cache_compute_key(chip, &r, &k) == NM_AIR_OK;
 }
 bool hex_key(const char *hex, NmAirCacheKey &k) {
     if (std::strlen(hex) != 64) return false;
@@ -85,6 +87,18 @@ const char *st(NmAirCacheStatus s) {
 int main(int argc, char **argv) {
     for (int i = 0; i < 64; ++i) gIr3[i] = static_cast<uint8_t>(i * 7 + 1);
     const std::string mode = argc > 1 ? argv[1] : "";
+    if (mode == "imm") {
+        for (const uint32_t chip : {NM_AIR_CHIP_ADRENO_840, NM_AIR_CHIP_ADRENO_X2_45, NM_AIR_CHIP_ADRENO_830, NM_AIR_CHIP_ADRENO_740}) {
+            NmAirCacheKey on{}, off{};
+            gImm = 1;
+            const bool a = key_for(on, chip);
+            gImm = 0;
+            const bool b = key_for(off, chip), differ = std::memcmp(on.bytes, off.bytes, 32) != 0;
+            if (!a || !b || differ != (chip == NM_AIR_CHIP_ADRENO_840 || chip == NM_AIR_CHIP_ADRENO_X2_45)) { std::printf("FAIL: %x\n", chip); return 1; }
+        }
+        std::printf("PASS: shaders with and without preamble immediates never share a key\n");
+        return 0;
+    }
     if (argc < 3) { std::fprintf(stderr, "usage: write DIR | check DIR KEYHEX | same DIR KEYHEX\n"); return 2; }
     NmAirCacheKey mine{};
     if (!key_for(mine)) { std::fprintf(stderr, "FAIL: compute_key\n"); return 1; }
