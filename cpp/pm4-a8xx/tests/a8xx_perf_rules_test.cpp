@@ -1142,6 +1142,15 @@ bool is_fbf_drain_at(const std::vector<Op> &ops, size_t i) {
            ops[i + 5u].opcode == CP_WAIT_FOR_IDLE && ops[i + 6u].opcode == CP_WAIT_FOR_ME;
 }
 
+// The same in two steps (NATIVE_METAL_FB_FETCH_DRAIN=3, and the X2-45 when nothing is set).
+bool is_fbf_two_step_drain_at(const std::vector<Op> &ops, size_t i) {
+    if (i + 8u > ops.size()) return false;
+    const auto ev = [&](size_t k, uint32_t e) { return ops[k].opcode == CP_EVENT_WRITE7 && ops[k].event == e; };
+    return ev(i, CCU_CLEAN_COLOR) && ev(i + 1u, CCU_CLEAN_DEPTH) && ev(i + 2u, CCU_RESOLVE_CLEAN) &&
+           ops[i + 3u].opcode == CP_WAIT_MEM_WRITES && ops[i + 4u].opcode == CP_WAIT_FOR_IDLE &&
+           ev(i + 5u, CACHE_INVALIDATE7) && ops[i + 6u].opcode == CP_WAIT_FOR_IDLE && ops[i + 7u].opcode == CP_WAIT_FOR_ME;
+}
+
 bool is_draw_op(uint32_t opcode) {
     return opcode == CP_DRAW_INDX_OFFSET || opcode == CP_DRAW_INDIRECT || opcode == CP_DRAW_INDX_INDIRECT ||
            opcode == CP_DRAW_INDIRECT_MULTI || opcode == CP_DRAW_AUTO;
@@ -1248,6 +1257,27 @@ void test_fb_fetch_drain(uint32_t want_mode, bool spm) {
                     drains, drained, static_cast<unsigned long long>(fs.drained_draws),
                     static_cast<unsigned long long>(fs.fetch_draws), static_cast<unsigned long long>(fs.passes),
                     spm_field == ~0u ? -1 : static_cast<int>(spm_field));
+    }
+}
+
+// The X2-45: with nothing set its reading draws wait in two steps, each of them and no other; what is set wins; the A840 keeps the one step.
+void test_x2_45_two_step_drain(uint32_t asked, bool set) {
+    for (const uint32_t chip : {uint32_t(NM_ADRENO_X2_45_CHIP_ID), 0x44050a31u}) {
+        nm_pm4_a8xx_reset_pass_emit_stats();
+        std::vector<uint32_t> words;
+        const NmEmitStatus st = emit(chip, true, make_fbf_batch(NM_RENDER_MODE_SYSMEM, true, false), &words);
+        CHECK(st == NM_EMIT_OK && !words.empty(), "two-step drain %x: emit rc=%d", chip, static_cast<int>(st));
+        const std::vector<Op> ops = decode_pkt7(words);
+        unsigned one = 0u, two = 0u;
+        for (size_t i = 0; i < ops.size(); ++i) {
+            if (is_fbf_drain_at(ops, i)) ++one;
+            if (is_fbf_two_step_drain_at(ops, i)) ++two;
+        }
+        const uint32_t mode = set ? asked : chip == NM_ADRENO_X2_45_CHIP_ID ? 3u : 1u;
+        NmPm4A840FbFetchDrainStats fs{};
+        nm_pm4_a8xx_get_a840_fb_fetch_drain(&fs);
+        CHECK(fs.mode == mode && two == (mode == 3u ? 2u : 0u) && one == (mode == 1u ? 2u : mode == 2u ? 4u : 0u),
+              "two-step drain %x: mode=%u (want %u) one-step=%u two-step=%u", chip, fs.mode, mode, one, two);
     }
 }
 
@@ -1367,6 +1397,7 @@ int main(int argc, char **argv) {
     test_gmem_scissor_clip((on || comp_off) && !clip_off);
     const uint32_t fbd_mode = fbd_off ? 0u : fbd_all ? 2u : 1u;
     test_fb_fetch_drain(fbd_mode, fbd_spm);
+    test_x2_45_two_step_drain(fbd_mode, fbd_off || fbd_all);
     if (g_fail) {
         std::fprintf(stderr, "FAIL: %d check(s)\n", g_fail);
         return 1;

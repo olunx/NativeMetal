@@ -1456,7 +1456,7 @@ NmEmitStatus IbWriter::emit_a740_gmem_fb_fetch_barrier() {
     return emit_pkt7(CP_WAIT_FOR_IDLE, nullptr, 0);
 }
 
-NmEmitStatus IbWriter::emit_a840_sysmem_fb_feedback_drain() {
+NmEmitStatus IbWriter::emit_a840_sysmem_fb_feedback_drain(bool two_steps) {
     // iceland FBF (0038). Method of lenzhang/UniXNU-xiaomipad8pro tooling/metal/turnip-a830/mesa/
     // 0007-turnip-darwin-sysmem-feedback-flush.patch (main f51637c9, MIT): in a sysmem pass a fragment shader that
     // reads the attachment being rendered reads it through UCHE while the earlier draws' pixels may still sit in the
@@ -1480,14 +1480,22 @@ NmEmitStatus IbWriter::emit_a840_sysmem_fb_feedback_drain() {
     if (st != NM_EMIT_OK) return st;
     st = emit_ev(CCU_CLEAN_DEPTH);
     if (st != NM_EMIT_OK) return st;
-    st = emit_ev(CACHE_INVALIDATE7);
-    if (st != NM_EMIT_OK) return st;
+    if (!two_steps) {
+        st = emit_ev(CACHE_INVALIDATE7);
+        if (st != NM_EMIT_OK) return st;
+    }
     st = emit_ev(CCU_RESOLVE_CLEAN);
     if (st != NM_EMIT_OK) return st;
     st = emit_pkt7(CP_WAIT_MEM_WRITES, nullptr, 0);
     if (st != NM_EMIT_OK) return st;
     st = emit_pkt7(CP_WAIT_FOR_IDLE, nullptr, 0);
     if (st != NM_EMIT_OK) return st;
+    if (two_steps) {
+        st = emit_ev(CACHE_INVALIDATE7);
+        if (st != NM_EMIT_OK) return st;
+        st = emit_pkt7(CP_WAIT_FOR_IDLE, nullptr, 0);
+        if (st != NM_EMIT_OK) return st;
+    }
     return emit_pkt7(CP_WAIT_FOR_ME, nullptr, 0);
 }
 

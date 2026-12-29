@@ -180,10 +180,14 @@ std::atomic<uint64_t> g_pm4_a840_scissor_gmem{0};
 //   NATIVE_METAL_FB_FETCH_DRAIN=2           drain before every draw of a sysmem pass with any such pipeline or with
 //                                           the raster-order feedback flag (Turnip 0007's TU_DEBUG=fbflushall)
 //   NATIVE_METAL_FB_FETCH_DRAIN=0           off: the stream before 0038, exactly
+//   NATIVE_METAL_FB_FETCH_DRAIN=3           as 1, in two steps: the caches are emptied and waited for before UCHE is told to forget
+//                                           what it holds. Unset, the X2-45 does this (2026-12-29): on the machine, 16 such draws on top of
+//                                           each other came out as 12 in one process of six, with the one-step drain.
 // The boot-line word nm-fbfetch-drain=0 turns it off for every process (read once from kern.bootargs, whole word,
 // as nm-bo-trim=0 / nm-pool-reinit=0) and wins over the environment. Any other value of the variable is 1.
-uint32_t a840_fb_fetch_drain_mode() {
-    static const uint32_t mode = []() -> uint32_t {
+uint32_t a840_fb_fetch_drain_mode(uint32_t chip_id) {
+    constexpr uint32_t kUnset = 4u;
+    static const uint32_t asked = []() -> uint32_t {
 #if defined(__APPLE__)
         char args[2048];
         size_t len = sizeof(args) - 1;
@@ -201,9 +205,10 @@ uint32_t a840_fb_fetch_drain_mode() {
         const char *e = std::getenv("NATIVE_METAL_FB_FETCH_DRAIN");
         if (e && e[0] == '0' && e[1] == '\0') return 0u;
         if (e && e[0] == '2' && e[1] == '\0') return 2u;
-        return 1u;
+        if (e && e[0] == '3' && e[1] == '\0') return 3u;
+        return e ? 1u : kUnset;
     }();
-    return mode;
+    return asked != kUnset ? asked : chip_id == NM_ADRENO_X2_45_CHIP_ID ? 3u : 1u;
 }
 
 // Drained draws, sysmem draws whose pipeline reads its attachments (drained or not: also counted with the drain
@@ -1119,7 +1124,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
     uint64_t batch_a840_fbd_passes = 0ULL;
     uint64_t batch_a840_sysmem_first = 0ULL;
     uint64_t batch_a840_scissor_gmem = 0ULL;
-    const uint32_t fbd_mode = a840_fb_fetch_drain_mode();
+    const uint32_t fbd_mode = a840_fb_fetch_drain_mode(limits.chip_id);
 #endif
     // iceland FBF (0038): whether a draw of an emitted (not GMEM-recorded) Adreno 840 sysmem pass waits behind the
     // framebuffer-fetch drain: mode 1, the bound pipeline reads the pass's attachments; mode 2, the pass has any
@@ -1142,7 +1147,7 @@ static NmEmitStatus emit_command_batch_opts(const uint8_t *batch_bytes, size_t b
         if (!record_only && ps.fbd_sysmem && ps.pipe_reads_fb) batch_a840_fbd_fetch_draws += 1ULL;
         if (!fbd_wanted(ps, record_only)) return NM_EMIT_OK;
         batch_a840_fbd_draws += 1ULL;
-        return w.emit_a840_sysmem_fb_feedback_drain();
+        return w.emit_a840_sysmem_fb_feedback_drain(fbd_mode == 3u);
 #else
         (void)w;
         (void)ps;
@@ -7988,7 +7993,7 @@ uint64_t nm_pm4_a8xx_get_a840_lrz_passes(void) {
 
 void nm_pm4_a8xx_get_a840_fb_fetch_drain(NmPm4A840FbFetchDrainStats *out_stats) {
     if (!out_stats) return;
-    out_stats->mode = nm::pm4::a840_fb_fetch_drain_mode();
+    out_stats->mode = nm::pm4::a840_fb_fetch_drain_mode(nm::pm4::g_rd_chip_id.load(std::memory_order_relaxed));
     out_stats->spm_overlap = (nm::pm4::sysmem_feedback_single_prim_mode(true) == FLUSH_PER_OVERLAP) ? 1u : 0u;
     out_stats->drained_draws = nm::pm4::g_pm4_a840_fbd_draws.load(std::memory_order_relaxed);
     out_stats->fetch_draws = nm::pm4::g_pm4_a840_fbd_fetch_draws.load(std::memory_order_relaxed);

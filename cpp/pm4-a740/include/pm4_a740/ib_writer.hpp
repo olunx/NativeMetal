@@ -317,9 +317,11 @@ public:
     // iceland FBF (0038), Adreno 840 sysmem passes: the drain before a draw that reads the attachments it renders to
     // (Metal framebuffer fetch), in the order of lenzhang/UniXNU-xiaomipad8pro's Turnip patch 0007 (MIT; Turnip's
     // tu6_emit_flushes order): CCU_CLEAN_COLOR, CCU_CLEAN_DEPTH, CACHE_INVALIDATE7 (UCHE), CCU_RESOLVE_CLEAN (blit
-    // cache), CP_WAIT_MEM_WRITES, CP_WAIT_FOR_IDLE, CP_WAIT_FOR_ME: kA840FbFeedbackDrainDwords dwords, never coalesced.
-    static constexpr uint32_t kA840FbFeedbackDrainDwords = 11u;
-    NmEmitStatus emit_a840_sysmem_fb_feedback_drain();
+    // cache), CP_WAIT_MEM_WRITES, CP_WAIT_FOR_IDLE, CP_WAIT_FOR_ME, never coalesced.
+    // two_steps: the three cleans, CP_WAIT_MEM_WRITES and CP_WAIT_FOR_IDLE first, then CACHE_INVALIDATE7, CP_WAIT_FOR_IDLE and CP_WAIT_FOR_ME, one
+    // dword more: UCHE cannot take up a line again between being emptied and the pixels' arrival in memory.
+    static constexpr uint32_t kA840FbFeedbackDrainDwords = 12u;   // the longer of the two
+    NmEmitStatus emit_a840_sysmem_fb_feedback_drain(bool two_steps = false);
 
     // Emit mandatory Adreno 740/750 static non-context + context init
     // once per IB1 segment (matching Mesa 85fda3b36405 tu_init_hw/fd6_emit_restore).
