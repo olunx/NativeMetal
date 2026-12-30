@@ -36618,7 +36618,16 @@ static NSString *nm_v2_msl_cache_path(NSString *cacheKeyArgs, NSData *sourceUtf8
         }
         const BOOL serviceUnavailable =
             (failure && [failure containsString:@"codegen service unavailable"]);
-        if (!serviceUnavailable) {
+        // A source the in-process compiler cannot build for want of a header is given to the system's own compiler service below,
+        // with the caller's options whole. Surface Pro 12-inch 2nd Edition, 2026-12-30: Core Image's kernels include
+        // 'CIKernelMetalLib.h', which only the service finds through what Core Image puts in its options; without them every such
+        // kernel failed here, Core Image had no kernel, and Photo Booth ended on the exception that followed.
+        const BOOL headerMissing =
+            (failure && [failure containsString:@"file not found"]);
+        if (headerMissing) {
+            nm_v2_diag_logf("newLibraryWithSource: in-process MTLCompiler lacks a header, trying the compiler service: %.160s",
+                            failure.UTF8String ?: "");
+        } else if (!serviceUnavailable) {
             nm_v2_oslog_err("newLibraryWithSource failed (in-process MTLCompiler): %.240s",
                             failure.UTF8String ?: "unknown");
             if (error) {
